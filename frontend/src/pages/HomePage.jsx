@@ -1,92 +1,146 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Header from "../components/Header";
 import UserList from "../components/UserList";
 import PhotoCard from "../components/PhotoCard";
-
-const dummyUsers = [
-  { userId: "user123", email: "user123@example.com" },
-  { userId: "user456", email: "user456@example.com" },
-  { userId: "user789", email: "user789@example.com" },
-];
-
-const dummyPhotos = [
-  {
-    photoId: 1,
-    uploaderId: "user456",
-    filePath: "/static/uploads/img1.jpg",
-    description: "My cute cat",
-    keywords: "cat, pet",
-  },
-  {
-    photoId: 2,
-    uploaderId: "user123",
-    filePath: "/static/uploads/img2.jpg",
-    description: "Beautiful sunset",
-    keywords: "sunset, travel",
-  },
-];
+import { getUsers } from "../api/userApi";
+import { getPhotos, searchPhotos, editPhoto } from "../api/photoApi";
+import { sendMessage } from "../api/messageApi";
 
 function HomePage() {
   const currentUserId = localStorage.getItem("userId") || "user123";
+
   const [keyword, setKeyword] = useState("");
-  const [photos, setPhotos] = useState(dummyPhotos);
+  const [photos, setPhotos] = useState([]);
+  const [users, setUsers] = useState([]);
 
-  const handleSearch = () => {
-    const result = dummyPhotos.filter((photo) =>
-      photo.keywords.toLowerCase().includes(keyword.toLowerCase())
-    );
-    setPhotos(result);
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const userResult = await getUsers();
+        setUsers(userResult.data.users);
+
+        const currentUserId = localStorage.getItem("userId");
+        const photoResult = await getPhotos(currentUserId);
+        setPhotos(photoResult.data.photos);
+      } catch (error) {
+        console.error(error);
+        alert("데이터를 불러오지 못했습니다.");
+      }
+    };
+
+    loadData();
+  }, []);
+
+  const handleSearch = async () => {
+    if (!keyword.trim()) {
+      return;
+    }
+
+    try {
+      const result = await searchPhotos(keyword);
+
+      setPhotos(result.data.results);
+    } catch (error) {
+      console.error(error);
+      alert("검색에 실패했습니다.");
+    }
   };
 
-  const handleReset = () => {
-    setKeyword("");
-    setPhotos(dummyPhotos);
+  const handleReset = async () => {
+    try {
+      setKeyword("");
+
+      const currentUserId =
+        localStorage.getItem("userId");
+
+      const result =
+        await getPhotos(currentUserId);
+
+      setPhotos(result.data.photos);
+    } catch (error) {
+      console.error(error);
+    }
   };
 
-  const handleEdit = (photo) => {
+  const handleEdit = async (photo) => {
     const newDescription = prompt(
-        "새 Description",
-        photo.description
+      "새 Description",
+      photo.description
     );
 
     if (newDescription === null) return;
 
     const newKeywords = prompt(
-        "새 Keywords",
-        photo.keywords
+      "새 Keywords",
+      photo.keywords
     );
 
     if (newKeywords === null) return;
 
-    setPhotos(
+    try {
+      const currentUserId = localStorage.getItem("userId");
+
+      const result = await editPhoto(photo.photoId, currentUserId, {
+        description: newDescription,
+        keywords: newKeywords,
+      });
+
+      alert(result.message);
+
+      setPhotos(
         photos.map((p) =>
-        p.photoId === photo.photoId
+          p.photoId === photo.photoId
             ? {
                 ...p,
                 description: newDescription,
                 keywords: newKeywords,
-            }
+              }
             : p
         )
+      );
+    } catch (error) {
+      console.error(error);
+      alert(
+        error.response?.data?.message ||
+          "사진 수정에 실패했습니다."
+      );
+    }
+  };
+
+  const handleMessage = async (receiverId) => {
+    const text = prompt(
+      `${receiverId}에게 보낼 메시지`
     );
-
-    alert("Photo Updated");
-    };
-
-    const handleMessage = (receiverId) => {
-    const text = prompt(`${receiverId}에게 보낼 메시지`);
 
     if (!text) return;
 
-    alert(`DM 전송\n수신자: ${receiverId}\n내용: ${text}`);
-    };
+    try {
+      const senderId =
+        localStorage.getItem("userId");
+
+      const result = await sendMessage(
+        senderId,
+        receiverId,
+        text
+      );
+
+      alert(result.message);
+    } catch (error) {
+      console.error(error);
+
+      alert(
+        error.response?.data?.message ||
+          "메시지 전송 실패"
+      );
+    }
+  };
 
   return (
     <>
       <Header />
 
       <main style={styles.container}>
-        <UserList users={dummyUsers} />
+        <UserList users={users} />
 
         <section style={styles.gallerySection}>
           <div style={styles.topArea}>
@@ -99,8 +153,12 @@ function HomePage() {
                 placeholder="Search by keyword"
                 style={styles.searchInput}
               />
-              <button onClick={handleSearch} style={styles.searchButton}>Search</button>
-              <button onClick={handleReset} style={styles.resetButton}>Reset</button>
+              <button onClick={handleSearch} style={styles.searchButton}>
+                Search
+              </button>
+              <button onClick={handleReset} style={styles.resetButton}>
+                Reset
+              </button>
             </div>
           </div>
 

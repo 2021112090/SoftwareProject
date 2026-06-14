@@ -1,40 +1,84 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Header from "../components/Header";
-
-const dummyMessages = [
-  {
-    messageId: 101,
-    senderId: "user123",
-    receiverId: "user456",
-    content: "안녕하세요! 사진이 너무 멋져요.",
-    timestamp: "2026-06-06 22:00",
-  },
-  {
-    messageId: 102,
-    senderId: "user789",
-    receiverId: "user456",
-    content: "고양이 사진 너무 귀엽네요!",
-    timestamp: "2026-06-07 10:30",
-  },
-];
+import {
+  getMessages,
+  replyMessage,
+  deleteMessage,
+} from "../api/messageApi";
 
 function InboxPage() {
-  const [messages, setMessages] = useState(dummyMessages);
+  const [messages, setMessages] = useState([]);
 
-  const handleReply = (messageId) => {
-    const text = prompt("답장 내용을 입력하세요");
+  useEffect(() => {
+    const loadMessages = async () => {
+      try {
+        const userId = localStorage.getItem("userId");
 
-    if (!text) return;
+        const result = await getMessages(userId);
 
-    alert(`답장 전송\nmessageId=${messageId}\n내용=${text}`);
+        setMessages(result.data.messages);
+      } catch (error) {
+        console.error(error);
+        alert("메시지를 불러오지 못했습니다.");
+      }
+    };
+
+    loadMessages();
+  }, []);
+
+  const handleReply = async (messageId) => {
+    const content = prompt("답장 내용을 입력하세요.");
+
+    if (!content) return;
+
+    try {
+      const userId = localStorage.getItem("userId");
+
+      const result = await replyMessage(
+        messageId,
+        userId,
+        content
+      );
+
+      alert(result.message);
+
+      window.location.reload();
+    } catch (error) {
+      console.error(error);
+
+      alert(
+        error.response?.data?.message ||
+          "답장 실패"
+      );
+    }
   };
 
-  const handleDelete = (messageId) => {
-    if (!window.confirm("삭제하시겠습니까?")) return;
-
-    setMessages(
-      messages.filter((msg) => msg.messageId !== messageId)
+  const handleDelete = async (messageId) => {
+    const ok = window.confirm(
+      "정말 삭제하시겠습니까?"
     );
+
+    if (!ok) return;
+
+    try {
+      const userId = localStorage.getItem("userId");
+
+      const result = await deleteMessage(
+        messageId,
+        userId
+      );
+
+      alert(result.message);
+
+      window.location.reload();
+    } catch (error) {
+      console.error(error);
+
+      alert(
+        error.response?.data?.message ||
+          "삭제 실패"
+      );
+    }
   };
 
   return (
@@ -44,33 +88,53 @@ function InboxPage() {
       <div style={styles.container}>
         <h1>Inbox</h1>
 
-        {messages.map((msg) => (
-          <div key={msg.messageId} style={styles.card}>
-            <p>
-              <strong>From:</strong> {msg.senderId}
-            </p>
+        {messages.length === 0 ? (
+          <p>받은 메시지가 없습니다.</p>
+        ) : (
+          messages.map((message) => (
+            <div
+              key={message.messageId}
+              style={styles.card}
+            >
+              <p>
+                <strong>ID:</strong>{" "}
+                {message.messageId}
+              </p>
 
-            <p>{msg.content}</p>
+              <p>
+                <strong>From:</strong>{" "}
+                {message.senderId}
+              </p>
 
-            <small>{msg.timestamp}</small>
+              <p>
+                <strong>Message:</strong>{" "}
+                {message.content}
+              </p>
 
-            <div style={styles.buttons}>
+              <p style={styles.time}>
+                {message.timestamp}
+              </p>
+
               <button
-                onClick={() => handleReply(msg.messageId)}
-                style={styles.reply}
+                onClick={() =>
+                  handleReply(message.messageId)
+                }
+                style={styles.replyButton}
               >
                 Reply
               </button>
 
               <button
-                onClick={() => handleDelete(msg.messageId)}
-                style={styles.delete}
+                onClick={() =>
+                  handleDelete(message.messageId)
+                }
+                style={styles.deleteButton}
               >
                 Delete
               </button>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </div>
     </>
   );
@@ -78,38 +142,42 @@ function InboxPage() {
 
 const styles = {
   container: {
-    maxWidth: "900px",
-    margin: "40px auto",
+    padding: "40px",
   },
 
   card: {
     background: "white",
     border: "1px solid #ddd",
-    borderRadius: "10px",
-    padding: "20px",
-    marginBottom: "20px",
+    borderRadius: "8px",
+    padding: "16px",
+    marginBottom: "16px",
   },
 
-  buttons: {
-    marginTop: "15px",
-    display: "flex",
-    gap: "10px",
+  time: {
+    color: "#888",
+    fontSize: "12px",
+    marginTop: "8px",
   },
 
-  reply: {
+  replyButton: {
+    marginTop: "10px",
+    padding: "8px 12px",
+    border: "none",
+    borderRadius: "6px",
     background: "#2563eb",
     color: "white",
-    border: "none",
-    padding: "8px 12px",
-    borderRadius: "6px",
+    cursor: "pointer",
   },
 
-  delete: {
-    background: "#ef4444",
-    color: "white",
-    border: "none",
+  deleteButton: {
+    marginTop: "10px",
+    marginLeft: "10px",
     padding: "8px 12px",
+    border: "none",
     borderRadius: "6px",
+    background: "#dc2626",
+    color: "white",
+    cursor: "pointer",
   },
 };
 

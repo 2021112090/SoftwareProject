@@ -1,6 +1,35 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { signIn } from "../api/authApi";
 
 function SignInPage() {
+  const navigate = useNavigate();
+
+  const [userId, setUserId] = useState("");
+  const [password, setPassword] = useState("");
+
+  const handleSignIn = async () => {
+    try {
+      const result = await signIn({
+        user_id: userId,
+        password,
+      });
+
+      alert(result.message);
+
+      if (result.statusCode === 200) {
+        localStorage.setItem("userId", userId);
+        navigate("/home");
+      }
+    } catch (error) {
+      console.error(error);
+      alert(
+        error.response?.data?.message ||
+          "로그인 중 오류가 발생했습니다."
+      );
+    }
+  };
+
   return (
     <div style={styles.container}>
       <div style={styles.card}>
@@ -9,16 +38,20 @@ function SignInPage() {
         <input
           type="text"
           placeholder="User ID"
+          value={userId}
+          onChange={(e) => setUserId(e.target.value)}
           style={styles.input}
         />
 
         <input
           type="password"
           placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
           style={styles.input}
         />
 
-        <button style={styles.button}>
+        <button onClick={handleSignIn} style={styles.button}>
           Sign In
         </button>
 

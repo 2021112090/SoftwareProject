@@ -1,13 +1,22 @@
 import axiosInstance from "./axiosInstance";
 
+export const getMessages = async (userId) => {
+  const response = await axiosInstance.get(
+    `/api/messages?user_id=${userId}`
+  );
+
+  return response.data;
+};
+
 export const sendMessage = async (
+  userId,
   receiverId,
   content
 ) => {
   const response = await axiosInstance.post(
-    "/api/messages",
+    `/api/messages?user_id=${userId}`,
     {
-      receiverId,
+      receiver_id: receiverId,
       content,
     }
   );
@@ -15,20 +24,13 @@ export const sendMessage = async (
   return response.data;
 };
 
-export const getMessages = async () => {
-  const response = await axiosInstance.get(
-    "/api/messages"
-  );
-
-  return response.data;
-};
-
 export const replyMessage = async (
   messageId,
+  userId,
   content
 ) => {
   const response = await axiosInstance.post(
-    `/api/messages/${messageId}/reply`,
+    `/api/messages/${messageId}/reply?user_id=${userId}`,
     {
       content,
     }
@@ -38,11 +40,13 @@ export const replyMessage = async (
 };
 
 export const deleteMessage = async (
-  messageId
+  messageId,
+  userId
 ) => {
-  const response = await axiosInstance.delete(
-    `/api/messages/${messageId}`
-  );
+  const response =
+    await axiosInstance.delete(
+      `/api/messages/${messageId}?user_id=${userId}`
+    );
 
   return response.data;
 };

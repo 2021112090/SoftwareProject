@@ -1,24 +1,49 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Header from "../components/Header";
+import { uploadPhoto } from "../api/photoApi";
 
 function UploadPage() {
+  const navigate = useNavigate();
+
   const [file, setFile] = useState(null);
   const [description, setDescription] = useState("");
   const [keywords, setKeywords] = useState("");
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!file) {
       alert("Please select an image.");
       return;
     }
 
-    console.log({
-      file,
-      description,
-      keywords,
-    });
+    const currentUserId = localStorage.getItem("userId");
 
-    alert("Upload Success (Dummy)");
+    if (!currentUserId) {
+      alert("로그인이 필요합니다.");
+      navigate("/signin");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("description", description);
+    formData.append("keywords", keywords);
+
+    try {
+      const result = await uploadPhoto(currentUserId, formData);
+
+      alert(result.message);
+
+      if (result.statusCode === 201) {
+        navigate("/home");
+      }
+    } catch (error) {
+      console.error(error);
+      alert(
+        error.response?.data?.message ||
+          "사진 업로드 중 오류가 발생했습니다."
+      );
+    }
   };
 
   return (
@@ -50,10 +75,7 @@ function UploadPage() {
             style={styles.input}
           />
 
-          <button
-            onClick={handleSubmit}
-            style={styles.button}
-          >
+          <button onClick={handleSubmit} style={styles.button}>
             Upload
           </button>
         </div>
